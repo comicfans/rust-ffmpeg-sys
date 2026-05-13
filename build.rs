@@ -1109,6 +1109,24 @@ fn main() {
     }
     // Fallback to pkg-config
     else {
+        if let Some(sysroot_dir) = &sysroot {
+            if env::var("PKG_CONFIG_PATH").is_err()
+                && env::var("PKG_CONFIG_LIBDIR").is_err()
+                && env::var("PKG_CONFIG_SYSROOT_DIR").is_err()
+            {
+                //when user specify sysroot but not have custom PKG_CONFIG_PATH/PKG_CONFIG_LIBDIR
+                //we want to auto-pick the pkg_config from sysroot
+                env::set_var("PKG_CONFIG_SYSROOT_DIR", sysroot_dir);
+
+                let mut pkgconfig_in_sysroot = PathBuf::from(sysroot_dir);
+                pkgconfig_in_sysroot.push("usr/lib/x86_64-linux-gnu/pkgconfig");
+                // set PKG_CONFIG_LIBDIR (instead of PKG_CONFIG_PATH)
+                // pkg_config will look into that dir *ONLY*
+                // (without considering built-in host dir)
+                env::set_var("PKG_CONFIG_LIBDIR", pkgconfig_in_sysroot);
+            }
+        }
+
         pkg_config::Config::new()
             .statik(statik)
             .probe("libavutil")
